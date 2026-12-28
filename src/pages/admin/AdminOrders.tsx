@@ -45,6 +45,7 @@ export default function AdminOrders() {
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [updating, setUpdating] = useState<string | null>(null);
+  const [error, setError] = useState("");
 
   useEffect(() => { fetchOrders(); }, []);
 
@@ -54,8 +55,9 @@ export default function AdminOrders() {
       const res = await adminFetch("/api/admin/orders");
       const data = await res.json();
       setOrders(data);
-    } catch {
-      // ignore
+    } catch (err) {
+      console.error(err);
+      setError("Couldn't load orders. Refresh and try again.");
     } finally {
       setLoading(false);
     }
@@ -63,12 +65,16 @@ export default function AdminOrders() {
 
   async function updateStatus(orderId: string, status: string) {
     setUpdating(orderId);
+    setError("");
     try {
       await adminFetch("/api/admin/orders", {
         method: "PUT",
         body: JSON.stringify({ id: orderId, status }),
       });
       setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, status } : o));
+    } catch (err) {
+      console.error(err);
+      setError("Couldn't update the order status. Please try again.");
     } finally {
       setUpdating(null);
     }
@@ -83,6 +89,8 @@ export default function AdminOrders() {
           {loading ? "Loading..." : `${orders.length} orders total`}
         </p>
       </div>
+
+      {error && <p role="alert" className="font-sans text-red-400" style={{ fontSize: "13px" }}>{error}</p>}
 
       {/* Table */}
       <div className="bg-[#1A1A1A] rounded-xl border border-white/10 overflow-hidden">

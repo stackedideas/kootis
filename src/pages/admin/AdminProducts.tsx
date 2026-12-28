@@ -64,6 +64,7 @@ export default function AdminProducts() {
   const [imagePreview, setImagePreview] = useState<string>("");
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filterCategory, setFilterCategory] = useState("");
@@ -89,7 +90,9 @@ export default function AdminProducts() {
       const res = await adminFetch("/api/admin/products");
       const data = await res.json();
       setProducts(Array.isArray(data) ? data : []);
-    } catch {
+    } catch (err) {
+      console.error(err);
+      setError("Couldn't load products. Refresh and try again.");
       setProducts([]);
     } finally {
       setLoading(false);
@@ -97,6 +100,7 @@ export default function AdminProducts() {
   }
 
   function openAdd() {
+    setError("");
     setEditProduct(null);
     setForm(EMPTY_FORM);
     setImageFile(null);
@@ -105,6 +109,7 @@ export default function AdminProducts() {
   }
 
   function openEdit(p: AdminProduct) {
+    setError("");
     setEditProduct(p);
     setForm({
       name: p.name, slug: p.slug, category: p.category,
@@ -140,6 +145,7 @@ export default function AdminProducts() {
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    setError("");
     setSaving(true);
     try {
       let imageUrl = imagePreview;
@@ -178,6 +184,7 @@ export default function AdminProducts() {
       fetchProducts();
     } catch (err) {
       console.error(err);
+      setError("Couldn't save the product. Please try again.");
     } finally {
       setSaving(false);
       setUploading(false);
@@ -185,16 +192,31 @@ export default function AdminProducts() {
   }
 
   async function handleDelete(id: string) {
-    await adminFetch(`/api/admin/products?id=${id}`, { method: "DELETE" });
-    setDeleteId(null);
+    setError("");
+    try {
+      await adminFetch(`/api/admin/products?id=${id}`, { method: "DELETE" });
+    } catch (err) {
+      console.error(err);
+      setError("Couldn't delete the product. Please try again.");
+      return;
+    } finally {
+      setDeleteId(null);
+    }
     fetchProducts();
   }
 
   async function toggleStock(p: AdminProduct) {
-    await adminFetch("/api/admin/products", {
-      method: "PUT",
-      body: JSON.stringify({ id: p.id, in_stock: !p.in_stock }),
-    });
+    setError("");
+    try {
+      await adminFetch("/api/admin/products", {
+        method: "PUT",
+        body: JSON.stringify({ id: p.id, in_stock: !p.in_stock }),
+      });
+    } catch (err) {
+      console.error(err);
+      setError("Couldn't update the stock status. Please try again.");
+      return;
+    }
     fetchProducts();
   }
 
@@ -216,6 +238,8 @@ export default function AdminProducts() {
           <Plus size={16} /> Add Product
         </button>
       </div>
+
+      {error && !modalOpen && <p role="alert" className="font-sans text-red-400" style={{ fontSize: "13px" }}>{error}</p>}
 
       {/* Search + Filter bar */}
       <div className="flex flex-col sm:flex-row gap-3">
@@ -522,6 +546,8 @@ export default function AdminProducts() {
                   <span className="font-sans text-white/60" style={{ fontSize: "13px" }}>Featured</span>
                 </label>
               </div>
+
+              {error && <p role="alert" className="font-sans text-red-400" style={{ fontSize: "13px" }}>{error}</p>}
 
               {/* Actions */}
               <div className="flex gap-3 pt-2">
