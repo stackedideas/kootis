@@ -2,10 +2,17 @@ import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Search } from "lucide-react";
 import ProductCard from "@/components/bodyshop/ProductCard";
-import { ALL_PRODUCTS } from "@/data/bodyshopProducts";
+import { useProducts } from "@/hooks/useProducts";
 
 const FILTERS = ["All", "Shoes", "Handbags", "Watches", "Accessories"];
 const SORT_OPTIONS = ["Newest", "Price: Low to High", "Price: High to Low"];
+
+const CATEGORY_MAP: Record<string, string[]> = {
+  Shoes: ["Heels", "Flats", "Boots", "Sandals", "Sneakers"],
+  Handbags: ["Totes", "Clutches", "Crossbody", "Satchels"],
+  Watches: ["Luxury", "Sport", "Casual"],
+  Accessories: ["Scarves", "Belts", "Jewellery", "Eyewear"],
+};
 
 export default function BodyShopSearch() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -16,19 +23,20 @@ export default function BodyShopSearch() {
   const [sort, setSort] = useState("Newest");
   const [submitted, setSubmitted] = useState(initialQuery !== "");
 
-  const categoryMap: Record<string, string[]> = {
-    Shoes: ["Heels", "Flats", "Boots", "Sandals", "Sneakers"],
-    Handbags: ["Totes", "Clutches", "Crossbody", "Satchels"],
-    Watches: ["Luxury", "Sport", "Casual"],
-    Accessories: ["Scarves", "Belts", "Jewellery", "Eyewear"],
-  };
+  const { products, loading } = useProducts();
 
-  const filtered = ALL_PRODUCTS.filter((p) => {
-    const q = initialQuery.toLowerCase();
-    const matchesQuery = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
-    const matchesFilter = activeFilter === "All" || (categoryMap[activeFilter] ?? []).includes(p.category);
+  const priceOf = (p: (typeof products)[number]) => p.salePrice ?? p.price;
+  const filtered = products.filter((p) => {
+    const q = initialQuery.trim().toLowerCase();
+    // Searching a department ("Shoes") finds everything in it
+    const department = Object.keys(CATEGORY_MAP).find((d) => CATEGORY_MAP[d].includes(p.category)) ?? "";
+    const matchesQuery = [p.name, p.category, department].some((text) => text.toLowerCase().includes(q));
+    const matchesFilter = activeFilter === "All" || department === activeFilter;
     return matchesQuery && matchesFilter;
   });
+  // "Newest" is the order the API returns
+  if (sort === "Price: Low to High") filtered.sort((a, b) => priceOf(a) - priceOf(b));
+  if (sort === "Price: High to Low") filtered.sort((a, b) => priceOf(b) - priceOf(a));
 
   function handleSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -71,7 +79,7 @@ export default function BodyShopSearch() {
           </button>
         </form>
 
-        {submitted && (
+        {submitted && !loading && (
           <p className="font-sans text-white/90 text-center" style={{ fontSize: "14px" }}>
             Showing {filtered.length} result{filtered.length !== 1 ? "s" : ""} for &ldquo;{initialQuery}&rdquo;
           </p>
@@ -118,7 +126,7 @@ export default function BodyShopSearch() {
       )}
 
       {/* Results grid */}
-      {submitted && (
+      {submitted && !loading && (
         <div style={{ padding: "40px 80px" }}>
           {filtered.length > 0 ? (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
