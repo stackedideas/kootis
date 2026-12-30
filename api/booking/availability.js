@@ -10,7 +10,9 @@ export default async function handler(req, res) {
   }
 
   const ip = req.headers['x-forwarded-for'] || req.connection?.remoteAddress || 'unknown';
-  if (isRateLimited(ip, 60, 60 * 60 * 1000)) {
+  // The booking calendar sends one request per day shown (up to 31 a month),
+  // so the limit has to leave room for browsing several months.
+  if (isRateLimited(ip, 400, 60 * 60 * 1000)) {
     return res.status(429).json({ error: 'Too many requests. Please try again later.' });
   }
 
