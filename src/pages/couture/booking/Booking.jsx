@@ -48,9 +48,13 @@ function BookingCalendar({ selectedDate, onSelectDate, serviceId }) {
       if (dayDate >= today) {
         checks.push(
           fetch(`/api/booking/availability?date=${dateStr}&serviceId=${serviceId}`)
-            .then(r => r.json())
+            .then(r => {
+              if (r.status === 429 || r.status >= 500) throw new Error(`Availability check failed: ${r.status}`)
+              return r.json()
+            })
             .then(data => ({ date: dateStr, available: data.slots && data.slots.length > 0 }))
-            .catch(() => ({ date: dateStr, available: false }))
+            // A failed check doesn't mean the day is full, so leave it selectable
+            .catch(() => ({ date: dateStr, available: true }))
         )
       }
     }
