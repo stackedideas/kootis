@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, Link, Navigate, useNavigate } from "react-router-dom";
 import { ShoppingBag, Heart, Star, ChevronDown, ChevronUp, Truck, RefreshCw, ShieldCheck } from "lucide-react";
-import ProductCard from "@/components/bodyshop/ProductCard";
+import ProductCard, { type Product } from "@/components/bodyshop/ProductCard";
 import { ALL_PRODUCTS } from "@/data/bodyshopProducts";
 import { useProduct, useProducts } from "@/hooks/useProducts";
 import { useCartStore } from "@/store/cartStore";
@@ -32,21 +32,22 @@ function AccordionItem({ title, children }: { title: string; children: React.Rea
 }
 
 export default function BodyShopProductDetail() {
-  const { slug } = useParams<{ slug: string }>();
-  const { product: dbProduct, loading } = useProduct(slug ?? "");
+  const { slug = "" } = useParams<{ slug: string }>();
+  // Keyed by slug so moving between products never shows the previous one
+  return <ProductLoader key={slug} slug={slug} />;
+}
 
-  // Fall back to static data while loading or if API unavailable
-  const staticProduct = ALL_PRODUCTS.find((p) => p.slug === slug);
-  const product = dbProduct ?? staticProduct ?? {
-    id: "demo",
-    slug: "athena-strappy-heel",
-    name: "Athena Strappy Heel",
-    category: "Heels",
-    price: 295,
-    image: "https://images.unsplash.com/photo-1709282028322-35c1fb068ef8?auto=format&fit=crop&w=800&q=80",
-    badge: undefined,
-  };
+function ProductLoader({ slug }: { slug: string }) {
+  const { product: dbProduct, loading } = useProduct(slug);
+  if (loading) return <div className="min-h-screen" aria-busy="true" />;
 
+  const product = dbProduct ?? ALL_PRODUCTS.find((p) => p.slug === slug);
+  if (!product) return <Navigate to="/the-body-shop" replace />;
+
+  return <ProductView product={product} />;
+}
+
+function ProductView({ product }: { product: Product }) {
   const isShoe = SHOE_CATEGORIES.includes(product.category);
   const sizes = product.sizes?.length ? product.sizes : (isShoe ? ["35","36","37","38","39","40","41"] : []);
   const colors = product.colors?.length ? product.colors : [
